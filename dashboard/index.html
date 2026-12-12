@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="bento" id="top">
+
+  <!-- HERO + KPIs -->
+  <section class="cell hero">
+    <p class="eyebrow">TOKEN LAUNCH RADAR · SEALED SNAPSHOT <span id="asof">—</span></p>
+    <h1>Which pre-token<br>protocol is worth<br>farming <em>next?</em></h1>
+    <p class="lede">Every protocol in the snapshot that <strong>records no token</strong> and is not a
+      wrapped, staked or bridged product of one that already trades — ranked by what its launch
+      would be worth, with a costed plan to farm each one.</p>
+    <p class="hero-note" id="hero-note"></p>
+  </section>
+
+  <section class="cell kpi kpi-a"><p class="kpi-num" id="k-rows">—</p><p class="kpi-label">pre-token protocols ranked<br><span>whole clean universe, no $50M floor</span></p></section>
+  <section class="cell kpi kpi-b"><p class="kpi-num" id="k-watch">—</p><p class="kpi-label">watchlist covered<br><span>every slug, checked in code</span></p></section>
+  <section class="cell kpi kpi-c"><p class="kpi-num" id="k-implied">—</p><p class="kpi-label">combined implied value<br><span>sum of the board below</span></p></section>
+  <section class="cell kpi kpi-d"><p class="kpi-num" id="k-live">—</p><p class="kpi-label">live tokens set aside<br><span>they are the comp set, never ranked</span></p></section>
+
+  <!-- METHOD -->
+  <section class="cell method">
+    <h2>The value model — recompute it yourself</h2>
+    <p class="formula">implied = TVL × comp × growth × age × breadth</p>
+    <ul class="factors">
+      <li><b>comp_ratio</b> median mcap/TVL of <em>live</em> protocols in the same category,
+        shrunk toward the global median (<span id="global-ratio">—</span>) by n/(n+6) after winsorising each live ratio to 0.01–2.00, clamped 0.02–1.00.</li>
+      <li><b>growth</b> 1 + clamp(change_7d, −30, +30)/200 — half of last week's TVL move persists. 0.85–1.15.</li>
+      <li><b>age</b> 0.85 + 0.15·min(1, days listed/1095) — three tokenless years is proven, not stale. 0.85–1.00.</li>
+      <li><b>breadth</b> 1 + 0.02·min(chains−1, 10) — distribution across chains, up to +20%.</li>
+    </ul>
+    <p class="fine">No hardcoded names, no airdrop flags: every input is a snapshot field
+      (tvl_usd, change_7d, listed_at, chains, category, mcap_usd of the live set).
+      “Records no token” is DefiLlama's record, not proof a token does not exist.</p>
+  </section>
+
+  <section class="cell comps">
+    <h2>What live tokens trade at, per $1 of TVL</h2>
+    <div id="comp-table"></div>
+    <p class="fine">Median mcap/TVL by category, after shrinkage. Thin categories borrow the global median.</p>
+  </section>
+
+  <section class="cell scatter-cell">
+    <h2>Size vs implied value <span class="h2-sub">log–log · click a dot</span></h2>
+    <div id="scatter"></div>
+    <p class="fine"><span class="dot-key watch"></span> watchlist (≥$50M floor)
+      <span class="dot-key early"></span> early, below the floor — the radar's edge</p>
+  </section>
+
+
+  <!-- CONTROLS + BOARD -->
+  <section class="cell controls" id="board">
+    <div class="controls-row">
+      <h2 class="board-title">The board <span id="showing"></span></h2>
+      <label class="ctl grow">Search <input id="q" type="search" placeholder="protocol, category, chain…"></label>
+      <label class="ctl">Category <select id="cat"></select></label>
+      <label class="ctl">Chain <select id="chain"></select></label>
+      <label class="ctl">Sort by <select id="sort">
+        <option value="implied">Implied value</option>
+        <option value="per10k">Pool per $10k farmed</option>
+        <option value="tvl">TVL</option>
+        <option value="growth">7-day growth</option>
+        <option value="age">Longest tokenless</option>
+      </select></label>
+      <label class="ctl check"><input id="watch-only" type="checkbox"> Watchlist only</label>
+      <button id="reset" type="button">Reset</button>
+    </div>
+    <p class="fine">Rank is by implied value. <b>Pool/$10k</b> answers the farmer's question instead:
+      if 5% of supply went to farmers split by TVL share, what a $10k position maps to.
+      Small protocols can beat giants on that column — sort by it before you commit capital.
+      Click any row for its full breakdown and farm plan.</p>
+  </section>
+
+  <section class="cell table-cell">
+    <table id="board-table">
+      <thead><tr>
+        <th data-sort="implied" class="num">#</th><th>Protocol</th><th>Category</th>
+        <th>Chains</th><th data-sort="tvl" class="num">TVL</th><th data-sort="growth" class="num">7d</th>
+        <th data-sort="age" class="num">Tokenless</th><th class="num">Comp ×</th>
+        <th data-sort="implied" class="num">Implied value</th><th data-sort="per10k" class="num">Pool / $10k</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="fine" id="empty" hidden>No protocol matches those filters. Loosen one — the board itself is unchanged.</p>
+  </section>
+
+  <section class="cell cats">
+    <h2>Implied value by category</h2>
+    <div id="cat-bars"></div>
+    <p class="fine" id="excluded-note"></p>
+  </section>
+
+  <footer class="cell foot">
+    <p><b>How to read this:</b> implied value is this radar's claim about a launch that may never happen,
+      priced off how the market values live peers today — not a prediction, not financial advice.
+      Farm plans size a position to each protocol and name their cost and duration; every one of them
+      can still return zero. Snapshot: <span id="source"></span></p>
+  </footer>
+</main>
+
+<!-- DETAIL DRAWER -->
+<div id="scrim" hidden></div>
+<aside id="drawer" hidden aria-label="Protocol detail">
+  <button id="drawer-close" type="button" aria-label="Close detail">×</button>
+  <div id="drawer-body"></div>
+</aside>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
