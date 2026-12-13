@@ -29,6 +29,7 @@ h2 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 
 .fine { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
 .num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .mono { font-family: "JetBrains Mono", monospace; }
+.num-line { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* hero */
 .hero { grid-column: span 8; grid-row: span 2; background: var(--accent); color: #fff; border: none; padding: 24px 32px; }
@@ -43,7 +44,7 @@ h2 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 
 .kpi { grid-column: span 2; display: flex; flex-direction: column; justify-content: center; }
 .kpi-a { grid-column: 9 / span 2; } .kpi-b { grid-column: 11 / span 2; }
 .kpi-c { grid-column: 9 / span 2; } .kpi-d { grid-column: 11 / span 2; }
-.kpi-num { font-family: "JetBrains Mono", monospace; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent-ink); }
+.kpi-num { font-family: "JetBrains Mono", monospace; font-size: 34px; font-weight: 800; letter-spacing: -0.01em; color: var(--accent-ink); }
 .kpi-label { font-weight: 700; font-size: 13.5px; margin-top: 4px; }
 .kpi-label span { color: var(--muted); font-weight: 500; font-size: 12px; }
 
@@ -56,14 +57,17 @@ h2 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 
   background: #eff4ff; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; overflow-wrap: anywhere; }
 .factors { list-style: none; display: grid; gap: 7px; font-size: 12.5px; }
 .factors b { font-family: "JetBrains Mono", monospace; color: var(--accent-ink); margin-right: 6px; }
-.comp-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 4px 0;
+.comp-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; padding: 4px 0;
   border-bottom: 1px solid var(--line); font-size: 13px; align-items: baseline; }
 .comp-row:last-child { border-bottom: none; }
 .comp-row .r { font-family: "JetBrains Mono", monospace; font-weight: 800; }
 .comp-row .n { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
 #scatter svg { width: 100%; height: auto; display: block; }
 #scatter circle { cursor: pointer; }
-.dot-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin: 0 4px 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.legend-item { white-space: nowrap; }
+.dot-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+.comp-n { color: var(--muted); font-size: 11px; font-weight: 500; }
 .dot-key.watch { background: var(--accent); } .dot-key.early { background: #a1a1aa; }
 #cat-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 28px; }
 .cat-bar { font-size: 13px; }
@@ -129,7 +133,7 @@ td.implied { font-family: "JetBrains Mono", monospace; font-weight: 800; font-si
 #drawer h2 { font-size: 32px; font-weight: 900; letter-spacing: -0.02em; margin: 8px 0 4px; }
 .d-sub { color: var(--muted); font-weight: 600; margin-bottom: 12px; }
 .d-implied { background: var(--accent); color: #fff; border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; }
-.d-implied .big { font-family: "JetBrains Mono", monospace; font-size: 36px; font-weight: 800; letter-spacing: -0.03em; }
+.d-implied .big { font-family: "JetBrains Mono", monospace; font-size: 36px; font-weight: 800; letter-spacing: -0.01em; }
 .d-implied .sub { font-size: 13px; opacity: 0.92; }
 .d-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .d-stat { background: var(--bg); border-radius: 12px; padding: 9px 12px; }
@@ -155,6 +159,13 @@ ol.steps li::before { content: counter(step); position: absolute; left: 14px; to
   .kpi { grid-column: span 6 !important; }
   .hero h1 { font-size: 40px; }
   #cat-bars { grid-template-columns: 1fr 1fr; }
+}
+
+/* Numbers in Inter tabular: the subsetted mono face sets its decimal point
+   with a visible gap ("$5 .04B"); mono stays for formula, slugs and eyebrows. */
+.kpi-num, td.money, td.implied, td.rank, .comp-row .r, .comp-row .n,
+.d-implied .big, .d-stat .v, .break-row .val, .cat-bar .cat-head span {
+  font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
 
 /* focused board view (?view=board): controls + table only */

@@ -37,14 +37,19 @@ $('excluded-note').textContent = 'Set aside before ranking: ' + meta.live_set_as
   meta.excluded_products + ' wrapped / staked / bridged / exchange products of traded tokens. ' +
   'What remains is the board: ' + meta.board_rows + ' of ' + meta.protocols_total + ' protocols.';
 
-/* comp table: the categories that actually price this board, deepest first */
-const boardCats = new Set(rows.map((r) => r.category));
+/* comp table: the categories carrying the most implied value on this board,
+   so the reader sees the ratios that actually price the top of the ranking —
+   including thin ones, with their n, not only the deep categories. */
+const catImplied = new Map();
+for (const r of rows) catImplied.set(r.category, (catImplied.get(r.category) || 0) + r.implied_value_usd);
 $('comp-table').innerHTML = meta.category_comps
-  .filter((c) => boardCats.has(c.category))
+  .filter((c) => catImplied.has(c.category))
+  .sort((a, b) => catImplied.get(b.category) - catImplied.get(a.category))
   .slice(0, 8)
   .map((c) => '<div class="comp-row"><span>' + esc(c.category) + '</span>' +
     '<span class="r">' + c.ratio.toFixed(2) + '×</span>' +
-    '<span class="n">n=' + c.n + ' live</span></div>')
+    '<span class="n">n=' + c.n + '</span>' +
+    '<span class="n">' + money(catImplied.get(c.category)) + '</span></div>')
   .join('');
 
 /* category bars */
@@ -87,7 +92,7 @@ $('cat-bars').innerHTML = catList.map(([name, c]) =>
       '<title>#' + r.rank + ' ' + esc(r.name) + ' — ' + money(r.implied_value_usd) + '</title></circle>';
   }
   const t = rows[0];
-  svg += '<text x="' + (X(Math.log10(t.tvl_usd)) - 12) + '" y="' + (Y(Math.log10(t.implied_value_usd)) + 22) +
+  svg += '<text x="' + (X(Math.log10(t.tvl_usd)) - 26) + '" y="' + (Y(Math.log10(t.implied_value_usd)) + 44) +
     '" font-size="12" font-weight="800" fill="#1d4ed8" text-anchor="end">#1 ' + esc(t.name) + '</text></svg>';
   $('scatter').innerHTML = svg;
   $('scatter').addEventListener('click', (e) => {
@@ -133,14 +138,14 @@ function render() {
     '<tr data-slug="' + esc(r.slug) + '">' +
     '<td class="rank num">' + r.rank + '</td>' +
     '<td><span class="pname">' + esc(r.name) + '</span>' +
-      (r.watchlist ? '<span class="badge">WATCHLIST</span>' : '<span class="badge early">EARLY</span>') +
+      (r.watchlist ? '<span class="badge">WATCHLIST</span>' : '<span class="badge early">OFF WATCHLIST</span>') +
       '<br><span class="pslug">' + esc(r.slug) + '</span></td>' +
     '<td>' + esc(r.category) + '</td>' +
     '<td>' + esc(r.chains[0] || '—') + (r.chains.length > 1 ? ' <span class="muted">+' + (r.chains.length - 1) + '</span>' : '') + '</td>' +
     '<td class="money num">' + money(r.tvl_usd) + '</td>' +
     '<td class="num">' + pct(r.change_7d) + '</td>' +
     '<td class="num">' + ageText(r.age_days) + '</td>' +
-    '<td class="money num">' + r.comp_ratio.toFixed(2) + '×</td>' +
+    '<td class="money num">' + r.comp_ratio.toFixed(2) + '× <span class="comp-n">n=' + r.comp_n + '</span></td>' +
     '<td class="implied num">' + money(r.implied_value_usd) +
       '<div class="imp-bar"><div class="imp-fill" style="width:' +
       Math.max(2, 100 * r.implied_value_usd / maxImplied).toFixed(1) + '%"></div></div></td>' +
@@ -179,7 +184,7 @@ function openDetail(slug) {
   if (!r) return;
   $('drawer-body').innerHTML =
     '<p class="d-eyebrow">RANK #' + r.rank + ' OF ' + rows.length +
-      (r.watchlist ? ' · WATCHLIST' : ' · EARLY, BELOW THE $50M FLOOR') + '</p>' +
+      (r.watchlist ? ' · WATCHLIST' : ' · OFF WATCHLIST') + '</p>' +
     '<h2>' + esc(r.name) + '</h2>' +
     '<p class="d-sub">' + esc(r.category) + ' · ' + esc(r.chains.join(', ')) +
       ' · records no token in the snapshot</p>' +
@@ -194,11 +199,12 @@ function openDetail(slug) {
     '</div>' +
     '<h3 class="d-h">How the number is built</h3>' +
     breakRow('TVL', money(r.tvl_usd) + ' in the snapshot', 1, 1) +
-    breakRow('comp_ratio', r.category + ' live median, n=' + r.comp_n, r.comp_ratio, 1.0) +
+    breakRow('comp_ratio', r.category + ' live median, n=' + r.comp_n +
+      (r.comp_n < 3 ? ' — thin comp, shrunk hard to the global median' : ''), r.comp_ratio, 0.6) +
     breakRow('growth', 'half of the 7-day move persists', r.growth_factor, 1.2) +
     breakRow('age', 'proven tokenless run', r.age_factor, 1.2) +
     breakRow('breadth', r.chains.length + ' chains of distribution', r.breadth_factor, 1.2) +
-    '<p class="fine mono">' + money(r.tvl_usd) + ' × ' + r.comp_ratio.toFixed(3) + ' × ' +
+    '<p class="fine num-line">' + money(r.tvl_usd) + ' × ' + r.comp_ratio.toFixed(3) + ' × ' +
       r.growth_factor.toFixed(3) + ' × ' + r.age_factor.toFixed(3) + ' × ' +
       r.breadth_factor.toFixed(3) + ' = ' + money(r.implied_value_usd) + '</p>' +
     '<h3 class="d-h">How to farm it — five steps, costed</h3>' +
@@ -228,5 +234,11 @@ if (params.get('sort') && SORTERS[params.get('sort')]) {
   state.sort = params.get('sort'); $('sort').value = state.sort;
 }
 render();
-if (params.get('slug')) openDetail(params.get('slug'));
+if (params.get('slug')) {
+  openDetail(params.get('slug'));
+  if (params.get('drawer') === 'steps') {
+    const head = [...document.querySelectorAll('.d-h')].pop();
+    if (head) $('drawer').scrollTop = head.offsetTop - 16;
+  }
+}
 if (params.get('view') === 'board') document.body.classList.add('board-only');
