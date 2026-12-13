@@ -13,11 +13,15 @@
 //
 //   comp_ratio    Median market-cap / TVL of the LIVE protocols in the same
 //                 DefiLlama category (only those with a recorded mcap; each
-//                 live ratio first winsorised to [0.01, 2.00] so one outlier
-//                 token cannot price a whole category), shrunk toward the
-//                 global median by n/(n+6) so thin categories do not swing
-//                 the board, then clamped to [0.02, 1.00]. A category with
-//                 no live comp uses the global median.
+//                 live ratio first winsorised to [0.01, 1.00] — a launch
+//                 priced above its own TVL is already generous — then
+//                 shrunk toward the global median by n/(n+12), because
+//                 most categories are thin: on this snapshot 84 of the 197
+//                 board rows sit in categories with fewer than three live
+//                 comps, and a single capped outlier must not price them.
+//                 Clamped to [0.02, 0.60]. A category with no live comp
+//                 uses the global median, and every row carries comp_n so
+//                 a reader can see how much evidence priced it.
 //   growth_factor 1 + clamp(change_7d, -30, +30) / 200, i.e. half of the last
 //                 seven days' TVL move is assumed to persist; 1.00 when the
 //                 snapshot reports no change. Range [0.85, 1.15].
@@ -130,9 +134,9 @@ interface Comp { ratio: number; n: number; raw: number }
 
 function buildComps(protocols: Protocol[]): { global: Comp; byCategory: Map<string, Comp> } {
   const live = protocols.filter((p) => recordsToken(p) && p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0);
-  const winsorised = (p: Protocol): number => clamp(p.mcap_usd! / p.tvl_usd, 0.01, 2.0);
+  const winsorised = (p: Protocol): number => clamp(p.mcap_usd! / p.tvl_usd, 0.01, 1.0);
   const globalRaw = median(live.map(winsorised));
-  const global: Comp = { ratio: clamp(globalRaw, 0.02, 1.0), n: live.length, raw: globalRaw };
+  const global: Comp = { ratio: clamp(globalRaw, 0.02, 0.6), n: live.length, raw: globalRaw };
   const buckets = new Map<string, number[]>();
   for (const p of live) {
     const key = p.category ?? 'Uncategorised';
@@ -143,8 +147,8 @@ function buildComps(protocols: Protocol[]): { global: Comp; byCategory: Map<stri
   const byCategory = new Map<string, Comp>();
   for (const [key, ratios] of [...buckets.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const raw = median(ratios);
-    const w = ratios.length / (ratios.length + 6); // shrink thin categories to the global median
-    byCategory.set(key, { ratio: clamp(w * raw + (1 - w) * globalRaw, 0.02, 1.0), n: ratios.length, raw });
+    const w = ratios.length / (ratios.length + 12); // thin categories borrow the global median, hard
+    byCategory.set(key, { ratio: clamp(w * raw + (1 - w) * globalRaw, 0.02, 0.6), n: ratios.length, raw });
   }
   return { global, byCategory };
 }
@@ -174,6 +178,17 @@ const PLAYBOOK: Record<string, [string, string, string]> = {
   'Governance Incentives': ['lock or delegate through its incentive programme', 'vote or claim on schedule so the record is continuous', 'incentive programmes end; do not chase a rate that is about to stop'],
   'Staking Pool': ['stake through its pool and keep the receipt token', 'add a second validator or pool for breadth', 'unbonding periods lock capital; check the exit clock first'],
   'Liquidity Manager': ['deposit into its managed liquidity vault', 'add a second pair with different volatility', 'manager fees compound against you in flat markets'],
+  'CDP Manager': ['open a managed CDP position and keep its collateral ratio conservative', 'add a second collateral type so both vault paths see your wallet', 'a manager automates rebalancing, not liquidation risk; watch the ratio yourself'],
+  'OTC Marketplace': ['settle one small OTC trade end to end', 'repeat with a second counterparty or asset pair', 'counterparty and settlement risk are the product; verify escrow before sending'],
+  'Farm': ['stake into its main farm pool', 'add a second pool and harvest on a weekly cadence', 'farm yields are emissions, not revenue; they decay as TVL arrives'],
+  'Anchor BTC': ['mint or hold its anchored BTC product in a partner pool', 'use it as collateral in one lending market', 'the anchor is only as good as its redemption path; test a small exit'],
+  'Leveraged Farming': ['open a small leveraged farm position with a wide liquidation buffer', 'add a second pool at lower leverage for comparison', 'leverage turns a yield farm into a liquidation clock; size for the buffer'],
+  'Crypto Card Issuer': ['fund the card and make real weekly payments with it', 'keep a working balance across two statement cycles', 'card programmes are region-gated and can be withdrawn; confirm eligibility'],
+  'Dual-Token Stablecoin': ['hold both sides of its dual-token system in a partner pool', 'mint or redeem once so the full cycle is on record', 'dual-token pegs depend on the volatile side holding value in stress'],
+  'Decentralized BTC': ['mint or hold its decentralised BTC and use it in one DeFi market', 'test the redemption path with a small amount', 'bridge and signer risk sit behind the BTC wrapper; read the custody model'],
+  'Uncollateralized Lending': ['supply its main pool, or borrow only with a repayment record in mind', 'open a second position in a different borrower market', 'no collateral means defaults are socialised across suppliers'],
+  'Indexes': ['buy its flagship index product and hold through a rebalance', 'add a second index with a different theme', 'index fees and rebalancing slippage compound quietly against you'],
+  'Interest Rate Derivatives': ['open a small fixed-vs-floating rate position', 'trade a second tenor so the record is not single-market', 'rate positions bleed margin when the curve moves; size for variation margin'],
 };
 const DEFAULT_PLAY: [string, string, string] = [
   'use its core product with a real position, not a dust test',
@@ -206,7 +221,7 @@ function farmSteps(p: Protocol, implied: number): string[] {
   const poolShare = implied * 0.05 * (size / Math.max(p.tvl_usd, 1));
   return [
     `Fund a fresh wallet on ${chain} with ${money(size + gas)} (position plus ~$${gas} gas budget); bridging or buying in takes 10-30 minutes, and a clean wallet keeps this farm's record separate.`,
-    `Within the first week, ${play[0]} on ${p.name} with ${money(size)} — about ${size / p.tvl_usd >= 0.0001 ? `${((size / p.tvl_usd) * 100).toFixed(2)}%` : `${((size / p.tvl_usd) * 10000).toFixed(1)} bps`} of its ${money(p.tvl_usd)} TVL, large enough to register, small enough to exit.`,
+    `Within the first week, ${play[0]} on ${p.name} with ${money(size)} — about ${size / p.tvl_usd >= 0.0001 ? `${((size / p.tvl_usd) * 100).toFixed(2)}%` : `${((size / p.tvl_usd) * 10000).toFixed(2)} bps`} of its ${money(p.tvl_usd)} TVL: a real position a snapshot can see, still small enough to exit in one transaction.`,
     `In week two, ${play[1]} with a further ${money(Math.round(size / 2))}, then touch the position once a week for 8-12 weeks; sustained use over months is what launch snapshots reward.`,
     `Hold at least 60-90 days and check monthly for a points programme, quest page or snapshot notice (15 minutes a month); if a 5% community pool were split by TVL share, this position maps to roughly ${money(poolShare)} of implied value.`,
     `Risk check before sizing up: ${play[2]}. Cap total exposure at ${money(size * 2)} until ${p.name} confirms a token; records-no-token is not a promise of one.`,

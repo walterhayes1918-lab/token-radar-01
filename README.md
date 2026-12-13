@@ -27,9 +27,12 @@ implied_value = TVL x comp_ratio x growth_factor x age_factor x breadth_factor
 ```
 
 - **comp_ratio** — median market-cap/TVL of the *live* protocols in the same
-  DefiLlama category (each live ratio first winsorised to [0.01, 2.00]), shrunk
-  toward the global median (0.214×) by n/(n+6) so thin categories cannot swing
-  the board, clamped to [0.02, 1.00]. No live comp → the global median.
+  DefiLlama category (each live ratio first winsorised to [0.01, 1.00]: a launch
+  priced above its own TVL is already generous), shrunk toward the global
+  median by n/(n+12) and clamped to [0.02, 0.60]. The shrinkage is deliberately
+  hard — 84 of the 197 board rows sit in categories with fewer than three live
+  comps, so a single outlier must not price them; every row carries its comp_n
+  so the evidence behind each price is visible. No live comp → global median.
 - **growth_factor** — `1 + clamp(change_7d, -30, +30)/200`: half of the last
   seven days' TVL move is assumed to persist. Range [0.85, 1.15].
 - **age_factor** — `0.85 + 0.15 x min(1, days_listed/1095)`: three years running
